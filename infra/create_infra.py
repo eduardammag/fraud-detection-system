@@ -6,30 +6,19 @@ from dotenv import load_dotenv
 from botocore.exceptions import ClientError, NoCredentialsError
 from botocore.config import Config
 
-# =========================================================
 # ENV
-# =========================================================
-
 load_dotenv(r"C:\Users\dudda\Downloads\fraud-detection-system\.env")
-
 region = os.getenv("AWS_DEFAULT_REGION")
-
-if not region:
-    raise Exception("AWS_DEFAULT_REGION não definida no .env")
-
 STREAM_NAME = "fraud-stream"
 TABLE_NAME = "fraud-transactions"
 TOPIC_NAME = "fraud-alert-topic"
 FUNCTION_NAME = "fraud-processor"
-
 ACCOUNT_ID = "088918363933"
 ROLE_ARN = f"arn:aws:iam::{ACCOUNT_ID}:role/ModLabRole"
 
 EMAIL_ALERT = os.getenv("EMAIL_ALERT")
 
-# =========================================================
 # AWS CLIENT CONFIG (ANTI-TRAVAMENTO)
-# =========================================================
 
 config = Config(
     connect_timeout=5,
@@ -48,10 +37,7 @@ manual_steps = []
 def log_step(service, msg):
     manual_steps.append({"service": service, "message": msg})
 
-# =========================================================
 # CREDENCIAIS
-# =========================================================
-
 print("\n=== VALIDANDO CREDENCIAIS AWS ===\n")
 
 try:
@@ -63,10 +49,7 @@ except (ClientError, NoCredentialsError) as e:
     print(" Erro de credenciais:", e)
     exit()
 
-# =========================================================
 # KINESIS (WAIT REAL)
-# =========================================================
-
 print("\n=== KINESIS ===\n")
 
 try:
@@ -91,9 +74,7 @@ except Exception as e:
     print("Erro Kinesis:", e)
     log_step("Kinesis", f"Criar stream {STREAM_NAME} manualmente no console")
 
-# =========================================================
 # DYNAMODB (WAIT CORRETO)
-# =========================================================
 
 print("\n=== DYNAMODB ===\n")
 
@@ -125,9 +106,7 @@ except Exception as e:
     print("Erro DynamoDB:", e)
     log_step("DynamoDB", "Criar tabela manualmente")
 
-# =========================================================
 # SNS
-# =========================================================
 
 print("\n=== SNS ===\n")
 
@@ -151,9 +130,7 @@ except Exception as e:
     print("Erro SNS:", e)
     log_step("SNS", "Criar topic + subscription manual")
 
-# =========================================================
 # ZIP LAMBDA
-# =========================================================
 
 print("\n=== ZIP LAMBDA ===\n")
 
@@ -176,9 +153,7 @@ except Exception as e:
     print("Erro ZIP:", e)
     log_step("Lambda File", "Criar lambda_function.py corretamente")
 
-# =========================================================
 # LAMBDA
-# =========================================================
 
 print("\n=== LAMBDA ===\n")
 
@@ -219,9 +194,7 @@ if lambda_zip_ok:
                 print("Erro Lambda:", e)
                 log_step("Lambda", "Criar função manualmente no console")
 
-# =========================================================
 # FINAL REPORT
-# =========================================================
 
 print("\n==============================")
 print("FINAL")

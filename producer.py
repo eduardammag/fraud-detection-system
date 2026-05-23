@@ -19,16 +19,14 @@ kinesis = boto3.client(
 STREAM_NAME = 'fraud-stream'
 
 while True:
-
     amount = random.randint(10, 100000)
-
     transaction = {
         'transaction_id': str(uuid.uuid4()),
         'user': fake.name(),
-        'country': random.choice(['BR', 'US', 'RU', 'CN']),
+        'country': random.choice(['BR', 'US', 'RU', 'CN', 'CA', 'AR', 'MX', 'FR', 'DE', 'IT', 'JP', 'IN', 'AU', 'ZA', 'EG']),
         'amount': amount,
         'timestamp': time.time(),
-        'fraud': amount > 50000
+        'fraud': amount > 80000
     }
 
     print(transaction)
