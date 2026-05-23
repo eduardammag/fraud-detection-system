@@ -1,0 +1,11 @@
+boto3
+faker
+flask
+flask-socketio
+eventlet
+pandas
+decimal
+os
+json
+dotenv 
+zipfile
