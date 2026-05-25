@@ -19,10 +19,10 @@ ROLE_NAME = 'FraudLambdaRole'
 FUNCTION_NAME = 'fraud-processor'
 
 print("Removendo Lambda...")
-try:
-    lambda_client.delete_function(FunctionName=FUNCTION_NAME)
-except:
-    pass
+# try:
+#     lambda_client.delete_function(FunctionName=FUNCTION_NAME)
+# except:
+#     pass
 
 print("Removendo Kinesis...")
 try:
@@ -45,25 +45,25 @@ try:
 except:
     pass
 
-print("Removendo IAM Role...")
-try:
-    iam.detach_role_policy(
-        RoleName=ROLE_NAME,
-        PolicyArn='arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
-    )
+# print("Removendo IAM Role...")
+# try:
+#     iam.detach_role_policy(
+#         RoleName=ROLE_NAME,
+#         PolicyArn='arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+#     )
 
-    iam.detach_role_policy(
-        RoleName=ROLE_NAME,
-        PolicyArn='arn:aws:iam::aws:policy/AmazonDynamoDBFullAccess'
-    )
+#     iam.detach_role_policy(
+#         RoleName=ROLE_NAME,
+#         PolicyArn='arn:aws:iam::aws:policy/AmazonDynamoDBFullAccess'
+#     )
 
-    iam.detach_role_policy(
-        RoleName=ROLE_NAME,
-        PolicyArn='arn:aws:iam::aws:policy/AmazonSNSFullAccess'
-    )
+#     iam.detach_role_policy(
+#         RoleName=ROLE_NAME,
+#         PolicyArn='arn:aws:iam::aws:policy/AmazonSNSFullAccess'
+#     )
 
-    iam.delete_role(RoleName=ROLE_NAME)
-except:
-    pass
+#     iam.delete_role(RoleName=ROLE_NAME)
+# except:
+#     pass
 
 print("Infraestrutura removida.")

@@ -68,7 +68,7 @@ try:
 
         print(" Kinesis ACTIVE")
     else:
-        print("ℹ Kinesis já existe")
+        print(" Kinesis já existe")
 
 except Exception as e:
     print("Erro Kinesis:", e)
@@ -100,7 +100,7 @@ try:
 
         print(" DynamoDB ACTIVE")
     else:
-        print("ℹ DynamoDB já existe")
+        print(" DynamoDB já existe")
 
 except Exception as e:
     print("Erro DynamoDB:", e)
@@ -161,7 +161,17 @@ if lambda_zip_ok:
 
     try:
         lambda_client.get_function(FunctionName=FUNCTION_NAME)
+
         print("ℹ Lambda já existe")
+        print("Atualizando código da Lambda...")
+
+        with open("lambda.zip", "rb") as f:
+            lambda_client.update_function_code(
+                FunctionName=FUNCTION_NAME,
+                ZipFile=f.read()
+            )
+
+        print(" Lambda atualizada")
 
     except ClientError as e:
         if e.response["Error"]["Code"] == "ResourceNotFoundException":
@@ -193,6 +203,70 @@ if lambda_zip_ok:
             except Exception as e:
                 print("Erro Lambda:", e)
                 log_step("Lambda", "Criar função manualmente no console")
+
+# =========================================
+# EVENT SOURCE MAPPING (KINESIS -> LAMBDA)
+# =========================================
+
+print("\n=== EVENT SOURCE MAPPING ===\n")
+
+try:
+
+    stream_arn = kinesis.describe_stream(
+        StreamName=STREAM_NAME
+    )["StreamDescription"]["StreamARN"]
+
+    mappings = lambda_client.list_event_source_mappings(
+        FunctionName=FUNCTION_NAME
+    )["EventSourceMappings"]
+
+    existing_mapping = next(
+        (
+            m for m in mappings
+            if m.get("EventSourceArn") == stream_arn
+        ),
+        None
+    )
+
+    # =========================================
+    # SE JÁ EXISTE
+    # =========================================
+
+    if existing_mapping:
+
+        print("ℹ Event source mapping encontrado")
+
+        # Se estiver desabilitado -> reativa
+        if existing_mapping["State"] != "Enabled":
+
+            lambda_client.update_event_source_mapping(
+                UUID=existing_mapping["UUID"],
+                Enabled=True
+            )
+
+            print(" Mapping reativado")
+
+        else:
+            print(" Mapping já ativo")
+
+    # =========================================
+    # SE NÃO EXISTE
+    # =========================================
+
+    else:
+
+        lambda_client.create_event_source_mapping(
+            EventSourceArn=stream_arn,
+            FunctionName=FUNCTION_NAME,
+            StartingPosition="LATEST",
+            BatchSize=1,
+            Enabled=True
+        )
+
+        print(" Novo mapping criado")
+
+except Exception as e:
+    print("Erro Event Source Mapping:", e)
 
 # FINAL REPORT
 

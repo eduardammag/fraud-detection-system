@@ -26,7 +26,7 @@ while True:
         'country': random.choice(['BR', 'US', 'RU', 'CN', 'CA', 'AR', 'MX', 'FR', 'DE', 'IT', 'JP', 'IN', 'AU', 'ZA', 'EG']),
         'amount': amount,
         'timestamp': time.time(),
-        'fraud': amount > 80000
+        'fraud': amount > 60000
     }
 
     print(transaction)
@@ -37,4 +37,5 @@ while True:
         PartitionKey='fraud'
     )
 
-    time.sleep(1)
+    time.sleep(0.001)
+    # time.sleep(1)

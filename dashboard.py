@@ -4,7 +4,8 @@ import pandas as pd
 import os
 from dotenv import load_dotenv
 from decimal import Decimal
-
+import webbrowser
+from threading import Timer
 # =========================================================
 # CONFIG
 # =========================================================
@@ -32,7 +33,7 @@ HTML = """
 <head>
     <title>Fraud Detection Dashboard</title>
 
-    <meta http-equiv="refresh" content="5">
+    <meta http-equiv="refresh" content="0.1">
 
     <style>
 
@@ -192,9 +193,7 @@ def decimal_to_float(x):
 @app.route("/")
 
 def dashboard():
-
     response = table.scan()
-
     items = response.get("Items", [])
 
     # -----------------------------------------
@@ -202,9 +201,7 @@ def dashboard():
     # -----------------------------------------
 
     normalized = []
-
     for item in items:
-
         normalized.append({
             "transaction_id": item.get("transaction_id", ""),
             "user": item.get("user", ""),
@@ -220,17 +217,12 @@ def dashboard():
     # -----------------------------------------
 
     total = len(df)
-
     frauds = 0
     fraud_rate = 0
     total_amount = 0
-
     if total > 0:
-
         frauds = int(df["fraud"].sum())
-
         fraud_rate = round((frauds / total) * 100, 2)
-
         total_amount = round(df["amount"].sum(), 2)
 
     # -----------------------------------------
@@ -254,6 +246,7 @@ def dashboard():
 
 if __name__ == "__main__":
     print("TABLE:", TABLE_NAME)
+    Timer(1, lambda: webbrowser.open("http://localhost:5000")).start()
     app.run(
         host="0.0.0.0",
         port=5000,
