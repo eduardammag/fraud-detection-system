@@ -15,7 +15,7 @@ TOPIC_NAME = "fraud-alert-topic"
 FUNCTION_NAME = "fraud-processor"
 ACCOUNT_ID = "088918363933"
 ROLE_ARN = f"arn:aws:iam::{ACCOUNT_ID}:role/ModLabRole"
-
+KINESIS_BATCH_SIZE = 100
 EMAIL_ALERT = os.getenv("EMAIL_ALERT")
 
 # AWS CLIENT CONFIG (ANTI-TRAVAMENTO)
@@ -259,7 +259,7 @@ try:
             EventSourceArn=stream_arn,
             FunctionName=FUNCTION_NAME,
             StartingPosition="LATEST",
-            BatchSize=1,
+            BatchSize=KINESIS_BATCH_SIZE,
             Enabled=True
         )
 
@@ -267,6 +267,34 @@ try:
 
 except Exception as e:
     print("Erro Event Source Mapping:", e)
+
+try:
+    stream_arn = kinesis.describe_stream(
+        StreamName=STREAM_NAME
+    )["StreamDescription"]["StreamARN"]
+
+    mappings = lambda_client.list_event_source_mappings(
+        FunctionName=FUNCTION_NAME
+    )["EventSourceMappings"]
+
+    existing_mapping = next(
+        (
+            m for m in mappings
+            if m.get("EventSourceArn") == stream_arn
+        ),
+        None
+    )
+
+    if existing_mapping and existing_mapping.get("BatchSize") != KINESIS_BATCH_SIZE:
+        lambda_client.update_event_source_mapping(
+            UUID=existing_mapping["UUID"],
+            BatchSize=KINESIS_BATCH_SIZE
+        )
+
+        print(f" BatchSize atualizado para {KINESIS_BATCH_SIZE}")
+
+except Exception as e:
+    print("Erro ao atualizar BatchSize:", e)
 
 # FINAL REPORT
 

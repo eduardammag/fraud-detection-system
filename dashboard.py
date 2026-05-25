@@ -33,7 +33,7 @@ HTML = """
 <head>
     <title>Fraud Detection Dashboard</title>
 
-    <meta http-equiv="refresh" content="0.1">
+    <meta http-equiv="refresh" content="1">
 
     <style>
 

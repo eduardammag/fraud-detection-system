@@ -30,6 +30,53 @@ def convert_decimal_safe(value):
         return Decimal("0")
 
 
+def process_transaction(transaction):
+    # =====================================================
+    # VALIDAÃ‡ÃƒO MÃNIMA
+    # =====================================================
+
+    required_fields = ["transaction_id", "user", "country", "amount"]
+
+    for field in required_fields:
+        if field not in transaction:
+            raise Exception(f"Campo obrigatÃ³rio faltando: {field}")
+
+    # =====================================================
+    # ITEM DYNAMODB
+    # =====================================================
+
+    item = {
+        "transaction_id": transaction["transaction_id"],
+        "user": transaction["user"],
+        "country": transaction["country"],
+        "amount": convert_decimal_safe(transaction["amount"]),
+        "timestamp": convert_decimal_safe(transaction.get("timestamp", 0)),
+        "fraud": bool(transaction.get("fraud", False))
+    }
+
+    table.put_item(Item=item)
+
+    # =====================================================
+    # ALERTA SNS (sÃ³ se fraude)
+    # =====================================================
+
+    if item["fraud"]:
+
+        message = f"""
+ !!!!!! FRAUDE DETECTADA !!!!! ¨
+
+UsuÃ¡rio: {item['user']}
+Valor: {item['amount']}
+PaÃ­s: {item['country']}
+"""
+
+        sns.publish(
+            TopicArn=TOPIC_ARN,
+            Subject="Fraude Detectada",
+            Message=message
+        )
+
+
 # =========================================================
 # LAMBDA HANDLER
 # =========================================================
@@ -105,6 +152,38 @@ País: {item['country']}
 
     except Exception as e:
 
+        print("Erro na Lambda:", str(e))
+
+        return {
+            "statusCode": 500,
+            "body": json.dumps(f"Erro: {str(e)}")
+        }
+
+
+def lambda_handler(event, context):
+
+    try:
+        if "Records" in event:
+            transactions = [
+                decode_kinesis_record(record)
+                for record in event["Records"]
+            ]
+        elif "body" in event:
+            transactions = [json.loads(event["body"])]
+        else:
+            transactions = [event]
+
+        for transaction in transactions:
+            process_transaction(transaction)
+
+        return {
+            "statusCode": 200,
+            "body": json.dumps(
+                f"{len(transactions)} transacao(oes) processada(s) com sucesso"
+            )
+        }
+
+    except Exception as e:
         print("Erro na Lambda:", str(e))
 
         return {
