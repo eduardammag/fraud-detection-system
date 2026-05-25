@@ -15,6 +15,7 @@ load_dotenv()
 app = Flask(__name__)
 
 TABLE_NAME = os.getenv("TABLE_NAME", "fraud-transactions")
+WS_API_URL = os.getenv("WS_API_URL", "")
 
 dynamodb = boto3.resource(
     "dynamodb",
@@ -32,8 +33,6 @@ HTML = """
 <html>
 <head>
     <title>Fraud Detection Dashboard</title>
-
-    <meta http-equiv="refresh" content="1">
 
     <style>
 
@@ -119,22 +118,22 @@ HTML = """
 
         <div class="card">
             <h2>Total Transactions</h2>
-            <p>{{ total }}</p>
+            <p id="total">{{ total }}</p>
         </div>
 
         <div class="card">
             <h2>Total Frauds</h2>
-            <p>{{ frauds }}</p>
+            <p id="frauds">{{ frauds }}</p>
         </div>
 
         <div class="card">
             <h2>Fraud Rate</h2>
-            <p>{{ fraud_rate }}%</p>
+            <p id="fraud-rate">{{ fraud_rate }}%</p>
         </div>
 
         <div class="card">
             <h2>Total Volume</h2>
-            <p>${{ total_amount }}</p>
+            <p id="total-amount">${{ total_amount }}</p>
         </div>
 
     </div>
@@ -142,7 +141,7 @@ HTML = """
     <h2>Latest Transactions</h2>
 
     <table>
-
+        <thead>
         <tr>
             <th>Transaction ID</th>
             <th>User</th>
@@ -150,6 +149,9 @@ HTML = """
             <th>Amount</th>
             <th>Fraud</th>
         </tr>
+        </thead>
+
+        <tbody id="transactions-body">
 
         {% for row in rows %}
 
@@ -169,8 +171,98 @@ HTML = """
 
         {% endfor %}
 
+        </tbody>
     </table>
 
+    <script>
+        const WS_API_URL = "{{ ws_url }}";
+        const wsStatus = document.createElement("div");
+        wsStatus.style.color = "#94a3b8";
+        wsStatus.style.marginBottom = "20px";
+        wsStatus.textContent = "WebSocket: conectando...";
+        document.body.insertBefore(wsStatus, document.querySelector(".cards"));
+
+        const tbody = document.getElementById("transactions-body");
+        const totalEl = document.getElementById("total");
+        const fraudsEl = document.getElementById("frauds");
+        const fraudRateEl = document.getElementById("fraud-rate");
+        const totalAmountEl = document.getElementById("total-amount");
+
+        let total = Number("{{ total }}");
+        let frauds = Number("{{ frauds }}");
+        let totalAmount = Number("{{ total_amount }}");
+
+        function updateCards(transaction) {
+            const amount = Number(transaction.amount || 0);
+            const isFraud = Boolean(transaction.fraud);
+
+            total += 1;
+            totalAmount += amount;
+
+            if (isFraud) {
+                frauds += 1;
+            }
+
+            totalEl.textContent = total;
+            fraudsEl.textContent = frauds;
+            fraudRateEl.textContent = total ? ((frauds / total) * 100).toFixed(2) + "%" : "0%";
+            totalAmountEl.textContent = "$" + totalAmount.toFixed(2);
+        }
+
+        function prependTransaction(transaction) {
+            const row = document.createElement("tr");
+            const isFraud = Boolean(transaction.fraud);
+
+            row.innerHTML = `
+                <td>${transaction.transaction_id || ""}</td>
+                <td>${transaction.user || ""}</td>
+                <td>${transaction.country || ""}</td>
+                <td>$${transaction.amount || 0}</td>
+                <td class="${isFraud ? "fraud" : "normal"}">${isFraud ? "YES" : "NO"}</td>
+            `;
+
+            tbody.prepend(row);
+
+            while (tbody.children.length > 20) {
+                tbody.removeChild(tbody.lastElementChild);
+            }
+        }
+
+        function connectWebSocket() {
+            if (!WS_API_URL) {
+                wsStatus.textContent = "WebSocket: WS_API_URL nao configurada";
+                return;
+            }
+
+            const socket = new WebSocket(WS_API_URL);
+
+            socket.onopen = () => {
+                wsStatus.textContent = "WebSocket: conectado";
+            };
+
+            socket.onclose = () => {
+                wsStatus.textContent = "WebSocket: desconectado, reconectando...";
+                setTimeout(connectWebSocket, 2000);
+            };
+
+            socket.onerror = () => {
+                wsStatus.textContent = "WebSocket: erro";
+            };
+
+            socket.onmessage = (event) => {
+                const message = JSON.parse(event.data);
+
+                if (message.type !== "transaction") {
+                    return;
+                }
+
+                updateCards(message.transaction);
+                prependTransaction(message.transaction);
+            };
+        }
+
+        connectWebSocket();
+    </script>
 </body>
 </html>
 """
@@ -237,7 +329,8 @@ def dashboard():
         frauds=frauds,
         fraud_rate=fraud_rate,
         total_amount=total_amount,
-        rows=latest_rows
+        rows=latest_rows,
+        ws_url=WS_API_URL
     )
 
 # =========================================================
