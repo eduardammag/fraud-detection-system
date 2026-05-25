@@ -147,6 +147,8 @@ HTML = """
             <th>User</th>
             <th>Country</th>
             <th>Amount</th>
+            <th>Risk Score</th>
+            <th>Reasons</th>
             <th>Fraud</th>
         </tr>
         </thead>
@@ -160,6 +162,8 @@ HTML = """
             <td>{{ row.user }}</td>
             <td>{{ row.country }}</td>
             <td>${{ row.amount }}</td>
+            <td>{{ row.risk_score }}</td>
+            <td>{{ row.fraud_reasons | join(", ") }}</td>
 
             {% if row.fraud %}
                 <td class="fraud">YES 🚨</td>
@@ -218,6 +222,8 @@ HTML = """
                 <td>${transaction.user || ""}</td>
                 <td>${transaction.country || ""}</td>
                 <td>$${transaction.amount || 0}</td>
+                <td>${transaction.risk_score || 0}</td>
+                <td>${(transaction.fraud_reasons || []).join(", ")}</td>
                 <td class="${isFraud ? "fraud" : "normal"}">${isFraud ? "YES" : "NO"}</td>
             `;
 
@@ -299,7 +305,9 @@ def dashboard():
             "user": item.get("user", ""),
             "country": item.get("country", ""),
             "amount": decimal_to_float(item.get("amount", 0)),
-            "fraud": item.get("fraud", False)
+            "fraud": item.get("fraud", False),
+            "risk_score": decimal_to_float(item.get("risk_score", 0)),
+            "fraud_reasons": item.get("fraud_reasons", [])
         })
 
     df = pd.DataFrame(normalized)
@@ -343,5 +351,6 @@ if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
         port=5000,
-        debug=True
+        debug=True,
+        use_reloader=False
     )

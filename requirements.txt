@@ -4,6 +4,8 @@ flask
 flask-socketio
 eventlet
 pandas
+apache-flink
+python-dotenv
 decimal
 os
 json

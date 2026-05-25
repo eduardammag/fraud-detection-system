@@ -58,7 +58,9 @@ def process_transaction(transaction):
         "country": transaction["country"],
         "amount": convert_decimal_safe(transaction["amount"]),
         "timestamp": convert_decimal_safe(transaction.get("timestamp", 0)),
-        "fraud": bool(transaction.get("fraud", False))
+        "fraud": bool(transaction.get("fraud", False)),
+        "risk_score": convert_decimal_safe(transaction.get("risk_score", 0)),
+        "fraud_reasons": transaction.get("fraud_reasons", [])
     }
 
     table.put_item(Item=item)

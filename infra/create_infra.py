@@ -10,7 +10,9 @@ from botocore.config import Config
 # ENV
 load_dotenv(r"C:\Users\dudda\Downloads\fraud-detection-system\.env")
 region = os.getenv("AWS_DEFAULT_REGION")
-STREAM_NAME = "fraud-stream"
+RAW_STREAM_NAME = "raw-transactions"
+ENRICHED_STREAM_NAME = "enriched-transactions"
+STREAM_NAME = ENRICHED_STREAM_NAME
 TABLE_NAME = "fraud-transactions"
 TOPIC_NAME = "fraud-alert-topic"
 FUNCTION_NAME = "fraud-processor"
@@ -137,6 +139,24 @@ def upsert_env_value(key, value):
 
     env_path.write_text("\n".join(next_lines) + "\n", encoding="utf-8")
 
+def ensure_kinesis_stream(stream_name):
+    streams = kinesis.list_streams()["StreamNames"]
+
+    if stream_name not in streams:
+        print(f"Criando Kinesis stream {stream_name}...")
+
+        kinesis.create_stream(
+            StreamName=stream_name,
+            ShardCount=1
+        )
+
+        waiter = kinesis.get_waiter("stream_exists")
+        waiter.wait(StreamName=stream_name)
+
+        print(f" {stream_name} ACTIVE")
+    else:
+        print(f" {stream_name} ja existe")
+
 # CREDENCIAIS
 print("\n=== VALIDANDO CREDENCIAIS AWS ===\n")
 
@@ -153,26 +173,14 @@ except (ClientError, NoCredentialsError) as e:
 print("\n=== KINESIS ===\n")
 
 try:
-    streams = kinesis.list_streams()["StreamNames"]
-
-    if STREAM_NAME not in streams:
-        print("Criando Kinesis stream...")
-
-        kinesis.create_stream(
-            StreamName=STREAM_NAME,
-            ShardCount=1
-        )
-
-        waiter = kinesis.get_waiter("stream_exists")
-        waiter.wait(StreamName=STREAM_NAME)
-
-        print(" Kinesis ACTIVE")
-    else:
-        print(" Kinesis ja existe")
+    ensure_kinesis_stream(RAW_STREAM_NAME)
+    ensure_kinesis_stream(ENRICHED_STREAM_NAME)
+    upsert_env_value("RAW_STREAM_NAME", RAW_STREAM_NAME)
+    upsert_env_value("ENRICHED_STREAM_NAME", ENRICHED_STREAM_NAME)
 
 except Exception as e:
     print("Erro Kinesis:", e)
-    log_step("Kinesis", f"Criar stream {STREAM_NAME} manualmente no console")
+    log_step("Kinesis", "Criar streams raw-transactions e enriched-transactions manualmente no console")
 
 # DYNAMODB (WAIT CORRETO)
 
@@ -320,7 +328,9 @@ if lambda_zip_ok:
                     Environment={
                         "Variables": {
                             "TOPIC_ARN": topic_arn,
-                            "TABLE_NAME": TABLE_NAME
+                            "TABLE_NAME": TABLE_NAME,
+                            "RAW_STREAM_NAME": RAW_STREAM_NAME,
+                            "ENRICHED_STREAM_NAME": ENRICHED_STREAM_NAME
                         }
                     }
                 )
@@ -422,6 +432,30 @@ try:
 
 except Exception as e:
     print("Erro ao atualizar BatchSize:", e)
+
+try:
+    enriched_stream_arn = kinesis.describe_stream(
+        StreamName=ENRICHED_STREAM_NAME
+    )["StreamDescription"]["StreamARN"]
+
+    mappings = lambda_client.list_event_source_mappings(
+        FunctionName=FUNCTION_NAME
+    )["EventSourceMappings"]
+
+    for mapping in mappings:
+        event_source_arn = mapping.get("EventSourceArn", "")
+        is_kinesis_mapping = ":stream/" in event_source_arn
+        is_not_enriched = event_source_arn != enriched_stream_arn
+
+        if is_kinesis_mapping and is_not_enriched and mapping["State"] == "Enabled":
+            lambda_client.update_event_source_mapping(
+                UUID=mapping["UUID"],
+                Enabled=False
+            )
+            print(" Mapping Kinesis antigo desabilitado:", event_source_arn)
+
+except Exception as e:
+    print("Erro ao desabilitar mappings antigos:", e)
 
 # =========================================
 # WEBSOCKET DASHBOARD (DYNAMODB STREAM -> WS)
@@ -560,6 +594,8 @@ try:
                 "CONNECTIONS_TABLE": CONNECTIONS_TABLE,
                 "TABLE_NAME": TABLE_NAME,
                 "TOPIC_ARN": topic_arn or "",
+                "RAW_STREAM_NAME": RAW_STREAM_NAME,
+                "ENRICHED_STREAM_NAME": ENRICHED_STREAM_NAME,
                 "WS_API_ENDPOINT": ws_management_endpoint
             }
         },

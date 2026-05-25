@@ -16,7 +16,7 @@ kinesis = boto3.client(
     region_name=os.getenv('AWS_DEFAULT_REGION')
 )
 
-STREAM_NAME = 'fraud-stream'
+STREAM_NAME = os.getenv('RAW_STREAM_NAME', 'raw-transactions')
 
 while True:
     amount = random.randint(10, 100000)
@@ -25,8 +25,7 @@ while True:
         'user': fake.name(),
         'country': random.choice(['BR', 'US', 'RU', 'CN', 'CA', 'AR', 'MX', 'FR', 'DE', 'IT', 'JP', 'IN', 'AU', 'ZA', 'EG']),
         'amount': amount,
-        'timestamp': time.time(),
-        'fraud': amount > 60000
+        'timestamp': time.time()
     }
 
     print(transaction)
@@ -34,7 +33,7 @@ while True:
     kinesis.put_record(
         StreamName=STREAM_NAME,
         Data=json.dumps(transaction),
-        PartitionKey='fraud'
+        PartitionKey=transaction['transaction_id']
     )
 
     time.sleep(0.001)
