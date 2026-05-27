@@ -1,13 +1,6 @@
 boto3
 faker
 flask
-flask-socketio
-eventlet
 pandas
 apache-flink
 python-dotenv
-decimal
-os
-json
-dotenv 
-zipfile
